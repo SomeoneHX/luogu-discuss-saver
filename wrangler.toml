@@ -19,6 +19,10 @@ directory = "./dist"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
 
+[[routes]]
+pattern = "luogu.sohx.asia"
+custom_domain = true
+
 # D1 数据库。创建后把 database_id 替换为你自己的。
 [[d1_databases]]
 binding = "DB"
