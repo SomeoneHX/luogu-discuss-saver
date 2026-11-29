@@ -21,12 +21,12 @@ import {
   getExistingPostIds,
   getPostLastSeenAt,
   getSavedReplyCounts,
-} from "../../src/crawler/discuss.js";
-import { getDb } from "../../src/db/client.js";
-import { schema } from "../../src/db/client.js";
-import { enqueue } from "../../src/queue/jobs.js";
-import type { PostSummary } from "../../src/crawler/types.js";
-import type { WorkerEnv } from "./env.js";
+} from "./crawler/discuss.js";
+import { getDb } from "./db/client.js";
+import { schema } from "./db/client.js";
+import type { Env } from "./env.js";
+import { enqueue } from "./queue/jobs.js";
+import type { PostSummary } from "./crawler/types.js";
 
 export interface DiscoveryConfig {
   /** 定向版块；空数组 = 抓混合列表（旧行为）。 */
@@ -55,7 +55,7 @@ function parseForums(value: string | undefined): string[] {
   return [...seen];
 }
 
-export function readDiscoveryConfig(env: WorkerEnv): DiscoveryConfig {
+export function readDiscoveryConfig(env: Env): DiscoveryConfig {
   return {
     forums: parseForums(env.DISCOVERY_FORUMS),
     listPages: Math.max(1, num(env.DISCOVERY_LIST_PAGES, 2)),
@@ -91,7 +91,7 @@ export interface DiscoveryResult {
 }
 
 /** 执行一轮发现：只读列表 + 读 D1 现状，命中闸门的帖子入队抓取，并把结果落库。 */
-export async function runDiscovery(env: WorkerEnv): Promise<DiscoveryResult> {
+export async function runDiscovery(env: Env): Promise<DiscoveryResult> {
   const result = await executeDiscoveryRound(env);
   try {
     const db = getDb(env);
@@ -117,7 +117,7 @@ export async function runDiscovery(env: WorkerEnv): Promise<DiscoveryResult> {
   return result;
 }
 
-async function executeDiscoveryRound(env: WorkerEnv): Promise<DiscoveryResult> {
+async function executeDiscoveryRound(env: Env): Promise<DiscoveryResult> {
   const config = readDiscoveryConfig(env);
   const result: DiscoveryResult = {
     lists: {},

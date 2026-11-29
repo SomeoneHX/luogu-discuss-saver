@@ -2,17 +2,17 @@
  * 队列消费者：processJob 分发（对标原项目 apps/worker/src/jobs.ts）。
  */
 
-import { fetchDiscuss } from "../../../src/crawler/discuss.js";
-import { AccessError } from "../../../src/crawler/errors.js";
-import { enqueue, jobLabel, type Job } from "../../../src/queue/jobs.js";
+import { fetchDiscuss } from "../crawler/discuss.js";
+import { AccessError } from "../crawler/errors.js";
+import type { Env } from "../env.js";
 import { runDiscovery } from "../discovery.js";
-import type { WorkerEnv } from "../env.js";
+import { enqueue, jobLabel, type Job } from "./jobs.js";
 
 /** 回填（向前翻页）时的入队延迟，用于平滑请求速率。
  *  请求间隔的随机化在取数层（http.ts 的 throttle）统一负责，这里保持固定小延迟。 */
 const BACKFILL_DELAY_SECONDS = 2;
 
-export async function processJob(env: WorkerEnv, job: Job): Promise<void> {
+export async function processJob(env: Env, job: Job): Promise<void> {
   switch (job.type) {
     case "discover": {
       const result = await runDiscovery(env);
@@ -54,7 +54,7 @@ export async function processJob(env: WorkerEnv, job: Job): Promise<void> {
 
 export async function handleQueue(
   batch: MessageBatch<Job>,
-  env: WorkerEnv,
+  env: Env,
   _ctx: ExecutionContext,
 ): Promise<void> {
   for (const message of batch.messages) {

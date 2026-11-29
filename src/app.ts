@@ -1,6 +1,6 @@
 /**
- * Hono 应用（与运行时无关），由 Pages Functions 的 catch-all 挂载：
- *   functions/api/[[path]].ts → handle(app)
+ * Hono 应用（路径前缀 /api），由 Worker 入口 src/index.ts 挂载：
+ *   /api/* → app.fetch；其余路径交给静态资源。
  */
 
 import { Hono } from "hono";
@@ -9,10 +9,6 @@ import { registerApi } from "./api/routes.js";
 import type { Env } from "./env.js";
 
 export const app = new Hono<{ Bindings: Env }>();
-
-app.get("/", (c) =>
-  c.json({ name: "luogu-discuss-saver", status: "ok", scope: "discuss" }),
-);
 
 registerApi(app);
 

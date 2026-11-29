@@ -22,8 +22,7 @@ import {
 //   enum Color     -> text({ enum: [...] })
 //   复合主键        -> primaryKey({ columns: [...] })
 //
-// 额外新增列：contentHash —— 用于替代原项目 pg_advisory_xact_lock 的幂等去重
-//   （Pages 版不再用 Durable Object：contentHash 直接用于判定「是否变化」并可幂等 upsert）。
+// 额外新增列：contentHash —— 判定快照内容是否变化的键（相同则只刷新 lastSeenAt）。
 // ---------------------------------------------------------------------------
 
 export const USER_COLORS = [

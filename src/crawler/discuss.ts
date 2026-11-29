@@ -2,7 +2,8 @@
  * 讨论帖抓取（D1 版）。
  * 对应原项目 crawler/discuss.ts：
  *   - 取数改走 .com.cn + content-only + cookie（见 http.ts）；
- *   - 去掉 pg_advisory_xact_lock / db.transaction，快照写入改为 contentHash 幂等（见 persist.ts）；
+ *   - 去掉 pg_advisory_xact_lock / db.transaction：快照写入改由 PostLocker DO 按帖串行
+ *     + contentHash 幂等（见 persist.ts、durable/postLocker.ts）；
  *   - replies.result 兼容数组/对象；
  *   - 维度表（Forum/Problem/User/Post/Reply 行）仍在此处 upsert，保证 FK 满足。
  */
@@ -15,9 +16,6 @@ import type { Env } from "../env.js";
 import { getLentille } from "./client.js";
 import { AccessError, UnexpectedStatusError } from "./errors.js";
 import {
-  getLatestReplySnapshotAt,
-  savePostSnapshot,
-  saveReplySnapshots,
   type PostSnapshotInput,
   type ReplySnapshotInput,
 } from "./persist.js";
@@ -121,34 +119,22 @@ async function saveReplyRows(
 // ------------------------------- fetchDiscuss ------------------------------
 
 /**
- * 快照写入统一入口：
- *   - 绑定 POST_LOCKER（后台 Worker）→ Durable Object 严格串行（对齐原版 advisory lock 语义）；
- *   - 否则（Pages 直连）→ contentHash 幂等写入。
+ * 快照写入统一入口：经 PostLocker DO 按 postId 串行（对齐原版 advisory lock 语义），
+ * 「读上一版 → 比对 → 相同只刷新 lastSeenAt」不会并发重入。
  */
 async function persistSnapshots(
   env: Env,
-  db: Db,
   input: { post: PostSnapshotInput; replies: ReplySnapshotInput[] },
   recentReplyId: number | null,
 ): Promise<{ numNewReplies: number; recentReplyAt: number | null }> {
-  if (env.POST_LOCKER) {
-    const stub = env.POST_LOCKER.get(
-      env.POST_LOCKER.idFromName(String(input.post.id)),
-    );
-    await stub.savePost(input.post);
-    const numNewReplies = await stub.saveReplies(input.replies);
-    const recentReplyAt =
-      recentReplyId !== null
-        ? await stub.getLatestReplySnapshotAt(recentReplyId)
-        : null;
-    return { numNewReplies, recentReplyAt };
-  }
-
-  await savePostSnapshot(db, input.post);
-  const numNewReplies = await saveReplySnapshots(db, input.replies);
+  const stub = env.POST_LOCKER.get(
+    env.POST_LOCKER.idFromName(String(input.post.id)),
+  );
+  await stub.savePost(input.post);
+  const numNewReplies = await stub.saveReplies(input.replies);
   const recentReplyAt =
     recentReplyId !== null
-      ? await getLatestReplySnapshotAt(db, recentReplyId)
+      ? await stub.getLatestReplySnapshotAt(recentReplyId)
       : null;
   return { numNewReplies, recentReplyAt };
 }
@@ -207,10 +193,9 @@ export async function fetchDiscuss(
       .map((reply) => ({ postId: post.id, reply })),
   );
 
-  // 2) 快照写入：有 POST_LOCKER → DO 严格串行；否则 contentHash 幂等
+  // 2) 快照写入：DO 按帖串行，contentHash 判重
   const { numNewReplies, recentReplyAt } = await persistSnapshots(
     env,
-    db,
     {
       post: {
         id: post.id,

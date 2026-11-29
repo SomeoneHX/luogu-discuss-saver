@@ -1,6 +1,6 @@
 # luogu-discuss-saver
 
-洛谷讨论帖存档站 —— **仅讨论帖子系统**。对洛谷社区的讨论帖（帖子 + 回复 + 多版本快照）做按需抓取、持久化与浏览，部署于 Cloudflare Pages / Workers / D1，前端界面移植自 [luogu-archive](https://github.com/oi-zone/luogu-archive)。
+洛谷讨论帖存档站 —— **仅讨论帖子系统**。对洛谷社区的讨论帖（帖子 + 回复 + 多版本快照）做按需抓取、持久化与浏览，部署于单个 Cloudflare Worker（静态前端 + API + 队列消费 + Cron + Durable Object）+ D1，前端界面移植自 [luogu-archive](https://github.com/oi-zone/luogu-archive)。
 
 ## 功能
 
@@ -16,39 +16,29 @@
 
 ## 架构
 
-采用 **Pages + Worker 双部署单元** 的混合架构：
+静态前端、读 API、抓取消费、定时任务与 Durable Object 同属一个 Worker，数据落在 D1：
 
 ```
                     用户浏览器
                         │
                         ▼
      ┌─────────────────────────────────────┐
-     │  Cloudflare Pages「lglg」            │
-     │  ├─ 静态前端（frontend/ → dist/）    │
-     │  └─ Pages Functions（src/api/）      │  读：直连 D1
-     │     GET /api/discussions/:id 等      │  写：仅入队（Queue Producer）
-     │     POST /api/discussions/:id/crawl  │
-     └──────────────────┬──────────────────┘
-                        │ CRAWL_QUEUE（luogu-crawl）
-                        ▼
-     ┌─────────────────────────────────────┐
-     │  后台 Worker「lgds-jobs」（worker/） │
-     │  ├─ Queue Consumer → 抓取洛谷        │
-     │  └─ Durable Object PostLocker        │
-     │      → 同帖快照写入串行化             │
+     │  Worker「lgds-jobs」                │
+     │  ├─ dist/ 静态资源（SPA 回落）      │
+     │  ├─ /api/* → Hono  读：D1；写：入队 │
+     │  ├─ Queue Consumer → 抓取洛谷       │
+     │  ├─ Cron（每小时）→ 自动发现轮      │
+     │  └─ DO PostLocker → 快照串行写入    │
      └──────────────────┬──────────────────┘
                         ▼
-                  D1（SQLite，共用）
+                       D1
 ```
 
-Pages Functions 支持 D1 绑定与 Queue **Producer**，但 **Queue 消费与 Durable Object 类必须由独立 Worker 承载**，因此抓取消费端放在无用户入口的后台 Worker，用户访问全部走 Pages。
+`/api/*` 经 `assets.run_worker_first` 先交给 Worker 脚本；其余请求匹配 `dist/` 中的静态文件，未命中的页面请求回落 `index.html`（SPA）。
 
-**队列不可用**：Queue 不可用（配额耗尽 / 未绑定）时，`/crawl` 端点直接返回 503，不做 Function 内直连降级——抓取必须经队列单 isolate 串行消费，才能保证全局请求节流与回填链完整。
+**队列不可用**：Queue 不可用（配额耗尽 / 发送失败）时，`/crawl` 端点直接返回 503，不做请求内直连——抓取必须经单消费者串行执行，才能保证全局请求节流与回填链完整。
 
-**快照写入的两条路径**（`src/crawler/discuss.ts` 自动选择）：
-
-- Worker（绑定 `POST_LOCKER`）→ DO 按 postId 严格串行，语义对齐上游的 `pg_advisory_xact_lock`；
-- Pages（未绑定 DO）→ contentHash 幂等去重兜底。
+**快照写入**：`PostLocker` DO 按 postId 串行化（替代上游的 `pg_advisory_xact_lock`）；`src/crawler/persist.ts` 用 contentHash 判定内容是否变化，相同只刷新 `lastSeenAt`，不同则插入新版本。
 
 **任务幂等**：抓取任务按 `contentHash` 幂等，重复消费不会写入重复快照；队列消息不做时效丢弃，积压任务按序消费即可自然收敛。
 
@@ -65,17 +55,25 @@ Pages Functions 支持 D1 绑定与 Queue **Producer**，但 **Queue 消费与 D
 ## 目录结构
 
 ```
-src/                      共用逻辑（Pages 与 Worker 都引用）
-├── api/routes.ts         读 API（Hono）+ 抓取派发端点 + 边缘缓存
+src/                      Worker 源码
+├── index.ts              入口：fetch（/api）/ queue / scheduled，导出 PostLocker
+├── app.ts                Hono 应用（/api）
+├── env.ts                绑定与变量
+├── api/routes.ts         读 API + 抓取派发端点 + 边缘缓存
 ├── db/schema.ts          Drizzle SQLite schema（migrations/）
 ├── crawler/
 │   ├── http.ts           .cn 域 + content-only 头 + cookie + C3VK 回环
 │   ├── lentille.ts       提取 <script id="lentille-context"> JSON
 │   ├── discuss.ts        fetchDiscuss（逐帖抓取 + 落库）/ fetchDiscussList（只读列表）
-│   ├── persist.ts        快照持久化（DO 与回退路径共用）
+│   ├── persist.ts        快照持久化（contentHash 判定）
 │   └── user.ts / problem.ts / types.ts / errors.ts / utils.ts
-├── durable/postLockerInterface.ts   DO 接口（实现见 worker/）
-├── queue/jobs.ts         Job 类型 + enqueue
+├── durable/
+│   ├── postLocker.ts     PostLocker DO 实现
+│   └── postLockerInterface.ts   DO 结构化接口
+├── discovery.ts          自动发现轮（版块定向 / 置顶降级 / 冷却）
+├── queue/
+│   ├── jobs.ts           Job 类型 + enqueue
+│   └── consumer.ts       processJob（链式回填调度）
 └── query/                读路径（Drizzle 关系查询）
     ├── discussion.ts     帖子 / 回复 / 快照时间线
     ├── feed.ts           信息流打分 + 游标分页
@@ -85,16 +83,8 @@ src/                      共用逻辑（Pages 与 Worker 都引用）
 frontend/                 静态前端（Vite + React 19 + Tailwind CSS v4，SPA）
 └── src/pages/            home（信息流）/ trending（龙王榜）/ discussion / user
 
-functions/api/[[path]].ts Pages Functions 入口（挂载 Hono app）
-
-worker/                   后台 Worker（Queue Consumer + DO）
-├── wrangler.toml
-└── src/
-    ├── index.ts          entry（queue consumer）
-    ├── queue/consumer.ts processJob（链式回填调度）
-    └── durable/postLocker.ts  PostLocker DO
-
-wrangler.toml             Pages 配置（pages_build_output_dir = "dist"）
+migrations/               D1 迁移
+wrangler.toml             Worker 配置（assets / D1 / Queue / DO / cron）
 ```
 
 ## API 一览
@@ -114,7 +104,7 @@ wrangler.toml             Pages 配置（pages_build_output_dir = "dist"）
 | GET  | `/api/users/:id`                | 用户页聚合数据                                   |
 | GET  | `/api/users/:id/timeline`       | 用户时间线（游标分页）                               |
 | POST | `/api/discussions/:id/crawl`    | 触发抓取（入队；按帖冷却 `CRAWL_COOLDOWN_SECONDS`，默认 300s；队列不可用返回 503） |
-| —    | Worker cron `0 * * * *` → 发现任务 | 自动追更：掷骰 + 随机延迟 + 版块定向 + 置顶降级/delta/冷却闸门（不在 Pages 暴露 HTTP 入口） |
+| —    | cron `0 * * * *` → 发现任务 | 自动追更：掷骰 + 随机延迟 + 版块定向 + 置顶降级/delta/冷却闸门（与 API 同属一个 Worker） |
 | GET  | `/api/health/luogu`             | 取数通路 + cookie 健康检查（只读，不写库）              |
 
 ## 部署
@@ -125,42 +115,39 @@ wrangler.toml             Pages 配置（pages_build_output_dir = "dist"）
 # 0. 安装依赖
 npm install
 
-# 1. 创建 D1 与 Queues，并把 database_id 填进 wrangler.toml 与 worker/wrangler.toml
+# 1. 创建 D1 与 Queues，并把 database_id 填进 wrangler.toml
 wrangler d1 create luogu-discuss
 wrangler queues create luogu-crawl
 wrangler queues create luogu-crawl-dlq
 npm run db:migrate:remote
 
-# 2. 部署（首次会创建 Worker 与 Pages 项目）
-npm run deploy:worker     # 后台 Worker（Queue 消费 + DO）
-npm run deploy:pages      # 静态前端 + 读 API
+# 2. 构建前端并部署（静态资源、API、队列消费者、cron、DO 一次上线）
+npm run deploy
 
-# 3. 配置 secret（小号 cookie；Pages 与 Worker 各配一份）
-wrangler secret put LUOGU_COOKIE --config worker/wrangler.toml
-wrangler pages secret put LUOGU_COOKIE --project-name <pages 项目名>
+# 3. 配置 secret
+wrangler secret put LUOGU_COOKIE
+wrangler secret put CRAWL_TRIGGER_TOKEN   # 仅在需要 ?pages=N 补洞通道时配置
 
-# 4. 验证
+# 4. 在 Worker → Settings → Domains & Routes 绑定域名，然后验证
 curl "https://<你的域名>/api/health/luogu"
 ```
 
 本地开发：
 
 ```bash
-npm run db:migrate:local      # 建本地 D1（Pages 与 Worker 共用同一本地库）
-npm run dev:worker            # 后台 Worker（Queue/DO，--persist-to .wrangler/state）
+npm run db:migrate:local      # 建本地 D1（.wrangler/state）
 npm run build                 # 构建静态前端 → dist/
-wrangler pages dev dist       # Pages Functions（默认 8788）
-npm run dev                   # 前端 Vite（5173，/api 代理到 8788）
+npm run dev:worker            # Worker（8787）：静态资源 + /api + 队列 + DO
+npm run dev                   # 前端 Vite（5173，/api 代理到 8787）
 ```
 
-> 本地 wrangler 持久化目录相对配置文件所在目录解析：`npm run dev:worker` 已带  
-> `--persist-to .wrangler/state`，与 Pages 的本地库共用同一份；否则会出现 `no such table`。  
-> 本地 Queue 是各 dev 进程独立的内存实现，「Pages 生产者 → Worker 消费者」这一跳只能在部署后验证。
+> `wrangler dev` 直接托管 `dist/`，改前端后需重新 `npm run build`（或用 `npm run preview` 一次完成构建与启动）。  
+> 本地 Queue 由 `wrangler dev` 模拟，消费者随 Worker 一起启动，无需额外进程。
 
 ## 抓取流程
 
 1. 用户点「更新帖子」或访问未归档帖子 → `POST /api/discussions/:id/crawl` → 入队（队列不可用时返回 503）；
-2. Queue Consumer 消费 `discuss` 任务 → `fetchDiscuss` 抓取该帖（首楼 + 回复，链式向前翻页补齐历史回复）；
+2. 同 Worker 的 Queue Consumer 消费 `discuss` 任务 → `fetchDiscuss` 抓取该帖（首楼 + 回复，链式向前翻页补齐历史回复）；
 3. 快照经 `PostLocker` DO 按 postId 串行写入 D1，contentHash 幂等去重；
 4. 前端重新拉取详情与回复即可看到新快照。
 

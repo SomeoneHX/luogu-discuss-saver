@@ -4,8 +4,7 @@
  * 它替代原项目的 `pg_advisory_xact_lock`：Durable Object 对同一实例天然单线程，
  * 因此「读上一版快照 → 比对 → 相同则更新 lastSeenAt，否则插入新快照」天然互斥。
  *
- * 注意：DO 类必须在 Worker 中定义/部署（Pages 只能绑定引用）。
- * 具体的快照写入逻辑复用 src/crawler/persist.ts，避免与「无 DO 回退」路径重复。
+ * 快照写入逻辑复用 src/crawler/persist.ts，与 contentHash 幂等判定共用同一套实现。
  */
 
 import { DurableObject } from "cloudflare:workers";
@@ -17,13 +16,13 @@ import {
   saveReplySnapshots,
   type PostSnapshotInput,
   type ReplySnapshotInput,
-} from "../../../src/crawler/persist.js";
-import * as schema from "../../../src/db/schema.js";
-import type { PostLockerStub } from "../../../src/durable/postLockerInterface.js";
-import type { WorkerEnv } from "../env.js";
+} from "../crawler/persist.js";
+import * as schema from "../db/schema.js";
+import type { Env } from "../env.js";
+import type { PostLockerStub } from "./postLockerInterface.js";
 
 export class PostLocker
-  extends DurableObject<WorkerEnv>
+  extends DurableObject<Env>
   implements PostLockerStub
 {
   private get db() {

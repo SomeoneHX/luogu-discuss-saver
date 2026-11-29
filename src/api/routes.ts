@@ -1,8 +1,7 @@
 /**
- * HTTP API（Pages Functions，路径前缀 /api）。
+ * HTTP API（路径前缀 /api）。
  *
- * 架构：Pages 负责**读**（直连 D1）与**派发写任务**（发到 Queue，由后台 Worker 消费）。
- * 抓取动作本身不在 Pages 内执行——见 worker/ 目录。
+ * 读：直连 D1；写：只把抓取任务发到 Queue，由同 Worker 的消费者执行。
  */
 
 import { eq, max } from "drizzle-orm";
@@ -69,7 +68,7 @@ async function withEdgeCache(
 }
 
 export function registerApi(app: Hono<{ Bindings: Env }>): void {
-  // --- 健康检查：验证 Pages 侧到洛谷的取数通路 + cookie（只读，不写库）---
+  // --- 健康检查：验证 Worker 侧到洛谷的取数通路 + cookie（只读，不写库）---
   app.get("/api/health/luogu", async (c) => {
     try {
       const { posts } = await fetchDiscussList(c.env, null, 1);
@@ -316,10 +315,7 @@ export function registerApi(app: Hono<{ Bindings: Env }>): void {
 
       try {
         for (const page of pages) {
-          const ok = await enqueue(c.env, { type: "discuss", id, page });
-          if (!ok) {
-            return c.json({ error: "抓取队列当前不可用，请稍后重试" }, 503);
-          }
+          await enqueue(c.env, { type: "discuss", id, page });
         }
       } catch (err) {
         console.error(`[crawl] ops enqueue failed: ${String(err)}`);
@@ -350,24 +346,15 @@ export function registerApi(app: Hono<{ Bindings: Env }>): void {
     }
 
     const job: Job = { type: "discuss", id };
-    let queued = false;
-    // reason 只在失败时填充并随 503 返回：队列不可用是本项目最常见的线上故障，
-    // 而 Pages Functions 的 console 不会落盘，不回传原因就只能瞎猜（2026-09-19 踩过）。
-    let reason: string | undefined;
     try {
-      queued = await enqueue(c.env, job);
-      if (!queued) reason = "binding CRAWL_QUEUE missing";
+      await enqueue(c.env, job);
     } catch (err) {
-      reason = String(err);
+      // 队列不可用（配额耗尽 / 发送失败）→ 明确失败，不降级为请求内直连：
+      // 直连会绕过单消费者的全局节流，也丢失回填链与 DO 串行化。
+      // reason 随 503 返回：日志只在 wrangler tail 可见，不回传原因就只能瞎猜（2026-09-19 踩过）。
+      const reason = String(err);
       console.error(`[crawl] enqueue failed: ${reason}`);
-    }
-    if (!queued) {
-      // 队列不可用（配额耗尽 / 未绑定 / 生产者未注册）→ 明确失败，不降级为 Pages 内直连：
-      // 直连跑在边缘多 isolate 上会绕过全局节流、丢失回填链且无 DO 串行化。
-      return c.json(
-        { error: "抓取队列当前不可用，请稍后重试", reason },
-        503,
-      );
+      return c.json({ error: "抓取队列当前不可用，请稍后重试", reason }, 503);
     }
     return c.json({ queued: true, id }, 202);
   });

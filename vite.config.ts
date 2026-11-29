@@ -12,9 +12,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // 本地开发：先 `npm run build && wrangler pages dev dist`（默认 8788），
+      // 本地开发：先 `wrangler dev`（默认 8787，同时托管 dist/ 与 /api），
       // 再 `npm run dev`，前端即可同源访问 /api。
-      "/api": "http://127.0.0.1:8788",
+      "/api": "http://127.0.0.1:8787",
     },
   },
 });

@@ -1,12 +1,14 @@
 /**
- * 后台 Worker 入口：队列消费 + Durable Object 托管。
+ * Worker 入口：静态前端（dist/）+ API + 队列消费 + 定时任务 + Durable Object
+ * 同属一个部署单元。
  *
- * 该 Worker 没有面向用户的 HTTP 入口（fetch 仅返回标识），因此
- * 「Workers 国内不可达」不影响它——国内用户只访问 Pages。
+ * 路由由 wrangler.toml 的 assets.run_worker_first 控制：/api/* 进本文件的 fetch，
+ * 其余请求命中静态资源，未命中的页面请求回落到 index.html。
  */
 
-import { enqueue, type Job } from "../../src/queue/jobs.js";
-import type { WorkerEnv } from "./env.js";
+import { app } from "./app.js";
+import type { Env } from "./env.js";
+import { enqueue, type Job } from "./queue/jobs.js";
 import { handleQueue } from "./queue/consumer.js";
 
 /** 夜间（北京时间）时段：0~7 点不做自动发现，避免「昼夜不停」的机器画像。 */
@@ -23,7 +25,7 @@ function num(value: string | undefined, fallback: number): number {
  * cron 本身是固定节律（每小时整点），但唤醒后先掷骰、通过后入队一条带随机延迟的
  * 发现任务——真正访问洛谷的时刻是随机的，且大多数唤醒不产生任何洛谷请求。
  */
-async function handleScheduled(env: WorkerEnv, scheduledTime: number): Promise<void> {
+async function handleScheduled(env: Env, scheduledTime: number): Promise<void> {
   if (env.DISCOVERY_ENABLED !== "true") return;
 
   const beijingHour = new Date(scheduledTime + 8 * 3600_000).getUTCHours();
@@ -42,14 +44,15 @@ async function handleScheduled(env: WorkerEnv, scheduledTime: number): Promise<v
 export { PostLocker } from "./durable/postLocker.js";
 
 export default {
-  fetch(): Response {
-    return new Response(
-      "lgds-jobs: background worker (queue + durable objects)\n",
-      { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } },
-    );
+  fetch(
+    request: Request,
+    env: Env,
+    ctx: ExecutionContext,
+  ): Response | Promise<Response> {
+    return app.fetch(request, env, ctx);
   },
   queue: handleQueue,
   scheduled(controller, env, ctx) {
     ctx.waitUntil(handleScheduled(env, controller.scheduledTime));
   },
-} satisfies ExportedHandler<WorkerEnv, Job>;
+} satisfies ExportedHandler<Env, Job>;

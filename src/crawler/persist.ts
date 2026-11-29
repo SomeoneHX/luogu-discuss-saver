@@ -1,13 +1,8 @@
 /**
- * 快照持久化（Pages 版）。
+ * 快照持久化。
  *
- * 替代原项目的 `pg_advisory_xact_lock` 事务逻辑，同时替代 Workers 版里的
- * Durable Object 串行化：改用 **contentHash 幂等** ——
- *   读该实体的最新快照 → hash 相同则只更新 lastSeenAt；不同则插入新版本。
- *
- * 说明：Pages Functions 下每条 API 请求独立执行，按需抓取场景对同一帖的并发
- * 极低；`onConflictDoNothing` 兜住极端并发导致的同秒主键冲突。若未来需要严格
- * 串行（例如恢复全量自动抓取），可再引入 Durable Object。
+ * 写入路径由 PostLocker DO 按 postId 串行化；本文件用 contentHash 判定内容是否变化 ——
+ * 相同则只更新 lastSeenAt，不同则插入新版本。主键冲突用 onConflictDoNothing 兜底。
  */
 
 import { and, desc, eq, inArray, max, or } from "drizzle-orm";
