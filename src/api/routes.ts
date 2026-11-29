@@ -8,7 +8,6 @@ import { eq, max } from "drizzle-orm";
 
 import type { Hono } from "hono";
 
-import { fetchDiscussList } from "../crawler/discuss.js";
 import { getDb } from "../db/client.js";
 import { schema } from "../db/client.js";
 import type { Env } from "../env.js";
@@ -68,11 +67,11 @@ async function withEdgeCache(
 }
 
 export function registerApi(app: Hono<{ Bindings: Env }>): void {
-  // --- 健康检查：验证 Worker 侧到洛谷的取数通路 + cookie（只读，不写库）---
+  // --- 健康检查：只验证 Worker 与 D1 绑定，不访问洛谷 ---
   app.get("/api/health/luogu", async (c) => {
     try {
-      const { posts } = await fetchDiscussList(c.env, null, 1);
-      return c.json({ ok: true, count: posts.length });
+      await c.env.DB.prepare("SELECT 1").first();
+      return c.json({ ok: true });
     } catch (error) {
       return c.json({ ok: false, error: (error as Error).message }, 502);
     }

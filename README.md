@@ -105,7 +105,7 @@ wrangler.toml             Worker 配置（assets / D1 / Queue / DO / cron）
 | GET  | `/api/users/:id/timeline`       | 用户时间线（游标分页）                               |
 | POST | `/api/discussions/:id/crawl`    | 触发抓取（入队；按帖冷却 `CRAWL_COOLDOWN_SECONDS`，默认 300s；队列不可用返回 503） |
 | —    | cron `0 * * * *` → 发现任务 | 自动追更：掷骰 + 随机延迟 + 版块定向 + 置顶降级/delta/冷却闸门（与 API 同属一个 Worker） |
-| GET  | `/api/health/luogu`             | 取数通路 + cookie 健康检查（只读，不写库）              |
+| GET  | `/api/health/luogu`             | Worker 与 D1 绑定健康检查（不访问洛谷）                 |
 
 ## 部署
 
