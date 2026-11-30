@@ -1,7 +1,13 @@
 import * as React from "react";
-import { Home, Layers, Monitor, Moon, Sun, Telescope } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Home, Layers, Monitor, Moon, PanelLeft, Sun, Telescope, X } from "lucide-react";
 import { Link } from "../App";
 import { cn } from "../lib/utils";
+import {
+  BreadcrumbProvider,
+  useBreadcrumbContext,
+  type BreadcrumbEntry,
+} from "./layout/breadcrumb-context";
 
 const NAV_ITEMS = [
   { title: "首页", href: "/", icon: Home },
@@ -21,13 +27,27 @@ export function AppShell({
   children: React.ReactNode;
   pathname: string;
 }) {
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const closeMobile = React.useCallback(() => setMobileOpen(false), []);
+  const openMobile = React.useCallback(() => setMobileOpen(true), []);
+
+  React.useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
   return (
     <div className="bg-background text-foreground">
       <DesktopSidebar pathname={pathname} />
+      <MobileSidebar open={mobileOpen} onClose={closeMobile} pathname={pathname} />
       <div className={cn("flex min-h-svh flex-col transition-[margin-left] duration-300 ease-in-out", "md:ml-[3.8125rem]")}>
-        <TopBar pathname={pathname} />
-        <div className="flex-1">{children}</div>
-        <AppFooter />
+        <BreadcrumbProvider key={pathname}>
+          <TopBar
+            pathname={pathname}
+            onOpenSidebar={openMobile}
+          />
+          <div className="flex-1">{children}</div>
+          <AppFooter />
+        </BreadcrumbProvider>
       </div>
     </div>
   );
@@ -76,24 +96,141 @@ function DesktopSidebar({ pathname }: { pathname: string }) {
   );
 }
 
-function TopBar({ pathname }: { pathname: string }) {
-  const crumbs = breadcrumbs(pathname);
+function MobileSidebar({
+  open,
+  onClose,
+  pathname,
+}: {
+  open: boolean;
+  onClose: () => void;
+  pathname: string;
+}) {
+  const closeRef = React.useRef<HTMLButtonElement | null>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 md:hidden">
+      <div
+        className="absolute inset-0 bg-black/40 backdrop-blur-[1px]"
+        onClick={onClose}
+        aria-hidden
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="导航菜单"
+        className="absolute inset-y-0 left-0 flex w-72 max-w-[82vw] flex-col border-r bg-background px-4 py-6 shadow-xl"
+      >
+        <div className="flex items-center justify-between">
+          <Link href="/" className="flex items-center rounded-xl px-2 py-1 text-sm font-semibold">
+            <img src="/logo.svg" alt="洛谷帖子保存站" className="size-5" />
+            <span className="ml-2 text-base">洛谷帖子保存站</span>
+          </Link>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            aria-label="关闭导航"
+          >
+            <X className="size-5" aria-hidden />
+          </button>
+        </div>
+        <nav className="mt-6 space-y-1.5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(pathname, item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onClose}
+                className={cn(
+                  "flex items-center rounded-full p-3 text-sm font-medium transition-colors duration-200",
+                  active
+                    ? "bg-indigo-500/85 text-white"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <Icon className="size-5 shrink-0" aria-hidden />
+                <span className="ml-3 text-base/1 whitespace-nowrap">{item.title}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </aside>
+    </div>,
+    document.body,
+  );
+}
+
+function TopBar({ pathname, onOpenSidebar }: { pathname: string; onOpenSidebar: () => void }) {
+  const { trail } = useBreadcrumbContext();
+  const crumbs = React.useMemo<BreadcrumbEntry[]>(
+    () => trail ?? breadcrumbs(pathname),
+    [pathname, trail],
+  );
+  const hideRootOnMobile = crumbs.length > 1;
+
   return (
     <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur">
       <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
-        <nav className="flex items-center gap-2 text-sm font-medium">
-          {crumbs.map((crumb, index) => (
-            <React.Fragment key={`${crumb.label}-${String(index)}`}>
-              {index > 0 ? <span className="text-muted-foreground/60">/</span> : null}
-              {crumb.href && index < crumbs.length - 1 ? (
-                <Link href={crumb.href} className="text-muted-foreground transition-colors hover:text-foreground">
-                  {crumb.label}
-                </Link>
-              ) : (
-                <span>{crumb.label}</span>
-              )}
-            </React.Fragment>
-          ))}
+        <button
+          type="button"
+          onClick={onOpenSidebar}
+          className="-ml-1 rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+          aria-label="打开导航"
+        >
+          <PanelLeft className="size-5" aria-hidden />
+        </button>
+        <nav className="flex min-w-0 items-center gap-2 text-sm font-medium">
+          {crumbs.map((crumb, index) => {
+            const isLast = index === crumbs.length - 1;
+            const itemClass = cn(
+              "truncate",
+              index === 0 && hideRootOnMobile && "hidden sm:inline",
+            );
+            return (
+              <React.Fragment key={`${crumb.label}-${String(index)}`}>
+                {index > 0 ? (
+                  <span
+                    className={cn(
+                      "text-muted-foreground/60",
+                      index === 1 && hideRootOnMobile && "hidden sm:inline",
+                    )}
+                  >
+                    /
+                  </span>
+                ) : null}
+                {crumb.href && !isLast ? (
+                  <Link
+                    href={crumb.href}
+                    className={cn(itemClass, "text-muted-foreground transition-colors hover:text-foreground")}
+                  >
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  <span className={itemClass}>{crumb.label}</span>
+                )}
+              </React.Fragment>
+            );
+          })}
         </nav>
         <div className="ml-auto flex items-center gap-1.5">
           <ThemeToggle />
@@ -103,9 +240,10 @@ function TopBar({ pathname }: { pathname: string }) {
   );
 }
 
-function breadcrumbs(pathname: string): { label: string; href?: string }[] {
-  const crumbs: { label: string; href?: string }[] = [{ label: "首页", href: "/" }];
-  const segments = pathname.split("?")[0]?.split("/").filter(Boolean) ?? [];
+function breadcrumbs(pathname: string): BreadcrumbEntry[] {
+  const crumbs: BreadcrumbEntry[] = [{ label: "首页", href: "/" }];
+  const clean = pathname.split("?")[0]?.split("#")[0] ?? "/";
+  const segments = clean.split("/").filter(Boolean);
   const first = segments[0];
   const second = segments[1];
   if (first === "explore") crumbs.push({ label: "探索" });
@@ -172,12 +310,16 @@ function ThemeToggle() {
     }
   };
 
+  const currentLabel = THEME_MODES.find((mode) => mode.value === setting)?.label ?? "自动模式";
+  const nextSetting = THEME_MODES[(THEME_MODES.findIndex((mode) => mode.value === setting) + 1) % THEME_MODES.length];
+  const nextLabel = nextSetting?.label ?? "浅色模式";
+
   return (
     <button
       type="button"
       onClick={handleToggle}
       className="group flex items-center gap-1.5 rounded-full border border-border/70 bg-background/90 px-3 py-1.5 text-muted-foreground shadow-sm transition duration-200 hover:border-border hover:text-foreground"
-      aria-label="切换主题"
+      aria-label={`当前主题：${currentLabel}。点击切换为${nextLabel}`}
     >
       {THEME_MODES.map(({ value, Icon }) => (
         <Icon

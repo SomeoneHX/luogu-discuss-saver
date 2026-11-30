@@ -128,6 +128,9 @@ npm run deploy
 wrangler secret put LUOGU_COOKIE
 wrangler secret put CRAWL_TRIGGER_TOKEN   # 仅在需要 ?pages=N 补洞通道时配置
 
+# 可选：构建时注入 Umami 统计（不设置则不加载脚本）
+# VITE_UMAMI_WEBSITE_ID=... VITE_UMAMI_SRC=https://... npm run deploy
+
 # 4. 在 Worker → Settings → Domains & Routes 绑定域名，然后验证
 curl "https://<你的域名>/api/health/luogu"
 ```

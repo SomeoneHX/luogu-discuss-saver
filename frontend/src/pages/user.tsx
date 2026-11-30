@@ -6,6 +6,7 @@ import { api, type TimelineEntry, type UserTimelinePage, type UserProfileBundle,
 import { cn, formatRelativeTime } from "../lib/utils";
 import UserInlineLink from "../components/user-inline-link";
 import { UserNotFound } from "../components/error/scene-not-found";
+import { BreadcrumbSetter } from "../components/layout/breadcrumb-context";
 
 /** 原版 user-info-card.tsx 同款 */
 function UserInfoCard({ profile }: { profile: UserProfileBundle["profile"] }) {
@@ -394,6 +395,13 @@ export function UserPage({ id }: { id: number }) {
 
   return (
     <div className="mx-auto w-full px-4 pt-8 pb-16 sm:px-6 lg:px-8">
+      <BreadcrumbSetter
+        trail={[
+          { label: "首页", href: "/" },
+          { label: "用户" },
+          { label: `@${profile.name}`, href: `/u/${String(id)}` },
+        ]}
+      />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3.2fr)_minmax(0,8fr)] lg:items-start xl:grid-cols-[minmax(0,2.7fr)_minmax(0,8fr)]">
         <div className="space-y-4 lg:col-start-1 lg:row-start-1">
           <UserInfoCard profile={profile} />

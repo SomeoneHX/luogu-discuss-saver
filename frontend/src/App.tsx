@@ -1,5 +1,6 @@
 import * as React from "react";
 import { AppShell } from "./components/app-shell";
+import { Analytics, UtmCleaner } from "./components/analytics";
 import { DiscussionPage } from "./pages/discussion";
 import {
   ArticleNotFound,
@@ -30,6 +31,7 @@ export function Link({
   href,
   className,
   children,
+  onClick,
   ...rest
 }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
   const { navigate } = useRouter();
@@ -38,6 +40,7 @@ export function Link({
       href={href}
       className={className}
       onClick={(e) => {
+        onClick?.(e);
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
           return;
         if (!href || href.startsWith("http") || href.startsWith("#")) return;
@@ -152,6 +155,8 @@ export function App() {
 
   return (
     <RouterContext.Provider value={router}>
+      <UtmCleaner pathname={pathname} />
+      <Analytics />
       <AppShell pathname={pathname}>{page}</AppShell>
     </RouterContext.Provider>
   );

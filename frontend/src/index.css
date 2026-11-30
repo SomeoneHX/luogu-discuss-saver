@@ -65,6 +65,9 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --radius-base: var(--radius);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
@@ -75,6 +78,7 @@
 
   body {
     @apply bg-[var(--background)] text-[var(--foreground)];
+    font-family: var(--font-sans);
   }
 
   .text-luogu-purple, .text-luogu-problem-6 { @apply text-violet-600 dark:text-violet-500; }
