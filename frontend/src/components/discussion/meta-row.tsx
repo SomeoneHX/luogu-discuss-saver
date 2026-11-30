@@ -1,4 +1,4 @@
-import { Calendar, MessageCircle, Tag, Users } from "lucide-react";
+import { Calendar, Tag, Users } from "lucide-react";
 
 import type { PostSnapshotInfo } from "../../lib/api";
 import { ABSOLUTE_DATE_FORMATTER, cn } from "../../lib/utils";
@@ -10,7 +10,6 @@ export type DiscussionMeta = {
   time: Date;
   forum: Exclude<PostSnapshotInfo["forum"], undefined> | null;
   author: Exclude<PostSnapshotInfo["author"], undefined> | null;
-  allRepliesCount: number;
   allParticipantsCount: number;
 };
 
@@ -38,10 +37,6 @@ export function DiscussionMetaRow({
       <MetaItem icon={Users} compact={compact}>
         {"参与者\u2009"}
         {discussion.allParticipantsCount.toLocaleString("zh-CN")}
-      </MetaItem>
-      <MetaItem icon={MessageCircle} compact={compact}>
-        {"已保存回复\u2009"}
-        {discussion.allRepliesCount.toLocaleString("zh-CN")}
       </MetaItem>
     </>
   );

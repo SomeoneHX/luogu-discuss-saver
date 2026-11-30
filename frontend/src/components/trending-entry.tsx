@@ -1,5 +1,5 @@
 import { Link } from "../App";
-import { MessageCircle, MessageCircleDashed } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import type { PostCard } from "../lib/api";
 import { renderMarkdownToPlainText } from "../lib/markdown-plain-text";
 import { formatAbsolute, formatRelativeTime } from "../lib/utils";
@@ -55,9 +55,6 @@ export default function TrendingEntryDiscussion({ post }: { post: PostCard }) {
             <UserInlineLink user={post.author} />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <MetaItem compact icon={MessageCircle}>{`${String(post.replyCount)}\u2009评论`}</MetaItem>
-              <MetaItem compact icon={MessageCircleDashed}>
-                {`已保存\u2009${String(post.savedReplyCount)}\u2009评论`}
-              </MetaItem>
             </div>
           </footer>
         </div>

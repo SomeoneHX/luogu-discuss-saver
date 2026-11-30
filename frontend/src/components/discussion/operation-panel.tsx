@@ -49,10 +49,12 @@ export function OperationPanel({
           label="洛谷回复数"
           value={`${post.replyCount.toLocaleString("zh-CN")}\u2009条`}
         />
-        <StatRow
-          label="已归档回复"
-          value={`${post._count.replies.toLocaleString("zh-CN")}\u2009条`}
-        />
+        {post._count.replies !== post.replyCount ? (
+          <StatRow
+            label="已归档回复"
+            value={`${post._count.replies.toLocaleString("zh-CN")}\u2009条`}
+          />
+        ) : null}
         <StatRow
           label="当前快照"
           value={`${post.snapshots.length.toLocaleString("zh-CN")}\u2009份`}

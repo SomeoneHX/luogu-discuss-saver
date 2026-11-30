@@ -128,7 +128,6 @@ export function DiscussionPage({
     time: new Date(post.time),
     forum: snap?.forum ?? null,
     author: snap?.author ?? null,
-    allRepliesCount: post._count.replies,
     allParticipantsCount: post._replyParticipantCount ?? 0,
   };
 
