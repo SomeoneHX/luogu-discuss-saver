@@ -1,4 +1,4 @@
-/** 移植自原版 apps/web/lib/link.ts（洛谷链接识别）。本项目自建站点为 lglg.pages.dev。 */
+/** 洛谷链接识别：自建站点域名为 luogu.sohx.asia，同时兼容旧链接。 */
 
 export const mentionRegexes = [
   /^luogu:\/\/user\/(\d+)$/,
@@ -12,6 +12,7 @@ export const discussionRegexes = [
   /^https?:\/\/www\.luogu\.com\.cn\/discuss\/show\/(\d+)\/?(?:\?.*)?(?:#.*)?$/,
   /^https?:\/\/lglg\.top\/(\d+)(?:\/.*)?(?:\?.*)?(?:#.*)?$/,
   /^https?:\/\/luogu\.store\/d\/(\d+)(?:@([a-z0-9]+))?(?:\?.*)?(?:#.*)?$/,
+  /^https?:\/\/luogu\.sohx\.asia\/d\/(\d+)(?:@([a-z0-9]+))?(?:\?.*)?(?:#.*)?$/,
   /^https?:\/\/lglg\.pages\.dev\/d\/(\d+)(?:@([a-z0-9]+))?(?:\?.*)?(?:#.*)?$/,
 ];
 
@@ -25,6 +26,7 @@ export const userRegexes = [
   /^https?:\/\/www\.luogu\.com\.cn\/space\/show\?uid=(\d+)(?:\?.*)?(?:#.*)?$/,
   /^https?:\/\/lglg\.top\/user\/(\d+)(?:\/.*)?(?:\?.*)?(?:#.*)?$/,
   /^https?:\/\/luogu\.store\/u\/(\d+)(?:\?.*)?(?:#.*)?$/,
+  /^https?:\/\/luogu\.sohx\.asia\/u\/(\d+)(?:\?.*)?(?:#.*)?$/,
   /^https?:\/\/lglg\.pages\.dev\/u\/(\d+)(?:\?.*)?(?:#.*)?$/,
 ];
 

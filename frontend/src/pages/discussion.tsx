@@ -110,8 +110,8 @@ function OperationPanel({
 
   const snapshotToken = snap ? new Date(snap.capturedAt).getTime().toString(36) : "";
   const originalLink = `https://www.luogu.com.cn/discuss/${String(post.id)}`;
-  const archiveLink = `https://lglg.pages.dev/d/${String(post.id)}`;
-  const archiveSnapshotLink = `https://lglg.pages.dev/d/${String(post.id)}@${snapshotToken}`;
+  const archiveLink = `${window.location.origin}/d/${String(post.id)}`;
+  const archiveSnapshotLink = `${window.location.origin}/d/${String(post.id)}@${snapshotToken}`;
   const topicMarkdown = snap?.content ?? "";
 
   return (
