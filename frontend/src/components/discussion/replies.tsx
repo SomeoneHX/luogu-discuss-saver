@@ -49,14 +49,9 @@ export function DiscussionReplies({
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold text-foreground">
-            回复（{post.replyCount.toLocaleString("zh-CN")}）
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            已归档 {post._count.replies.toLocaleString("zh-CN")} 条
-          </p>
-        </div>
+        <h2 className="text-lg font-semibold text-foreground">
+          回复（{post.replyCount.toLocaleString("zh-CN")}）
+        </h2>
         <div className="flex items-center gap-1 rounded-full border border-border p-1 text-xs">
           {(["oldest", "newest"] as const).map((value) => (
             <button
@@ -86,14 +81,14 @@ export function DiscussionReplies({
             disabled={loadingBefore}
             className="rounded-full border border-border px-4 py-1.5 text-sm text-muted-foreground transition hover:text-foreground disabled:opacity-60"
           >
-            {loadingBefore ? "正在加载…" : "加载上方回复"}
+            {loadingBefore ? "加载中..." : "加载更多"}
           </button>
         </div>
       ) : null}
 
       {loadingInitial ? (
-        <div className="rounded-2xl border border-dashed border-border/60 px-6 py-10 text-center text-sm text-muted-foreground">
-          正在加载回复…
+        <div className="flex items-center justify-center text-sm text-muted-foreground">
+          正在加载回复...
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border/60 px-6 py-10 text-center text-sm text-muted-foreground">
@@ -127,7 +122,7 @@ export function DiscussionReplies({
               disabled={loadingAfter}
               className="rounded-full border border-border px-4 py-1.5 text-sm text-muted-foreground transition hover:text-foreground disabled:opacity-60"
             >
-              {loadingAfter ? "正在加载…" : "加载更多回复"}
+              {loadingAfter ? "加载中..." : "加载更多"}
             </button>
           ) : (
             <span className="text-xs text-muted-foreground/70">
