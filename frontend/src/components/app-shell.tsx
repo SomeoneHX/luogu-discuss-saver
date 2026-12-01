@@ -369,7 +369,7 @@ function AppFooter() {
   const uptime = useUptimeText();
   return (
     <footer className="border-t py-8">
-      <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-4 text-center text-xs text-muted-foreground">
+      <div className="mx-auto flex w-full flex-col gap-2 px-4 text-xs text-muted-foreground sm:px-6">
         <span className="font-semibold text-foreground">洛谷帖子保存站</span>
         <span>数据来自公开讨论页存档，仅供检索与回看。</span>
         <span>{uptime}</span>
