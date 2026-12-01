@@ -20,7 +20,6 @@ export function DiscussionPage({
   const [post, setPost] = React.useState<PostDetail | null>(null);
   const [error, setError] = React.useState("");
   const [refreshing, setRefreshing] = React.useState(false);
-  const [waybackOpen, setWaybackOpen] = React.useState(false);
   // 「未收录/已删除」：与原版一致，落到讨论未找到页（不再自动入队抓取）
   const [notFound, setNotFound] = React.useState(false);
   const [isMetaPinned, setIsMetaPinned] = React.useState(false);
@@ -82,6 +81,11 @@ export function DiscussionPage({
     () => new Set(post ? post.snapshots.map((snapshot) => snapshot.authorId) : []),
     [post],
   );
+
+  const openWayback = React.useCallback(() => {
+    if (window.location.hash === "#wayback") return;
+    window.location.hash = "wayback";
+  }, []);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -149,7 +153,7 @@ export function DiscussionPage({
                     snap={snap}
                     onRefresh={() => void handleRefresh()}
                     refreshing={refreshing}
-                    onOpenWayback={() => setWaybackOpen(true)}
+                    onOpenWayback={openWayback}
                   />
                 ) : null}
               </div>
@@ -169,7 +173,7 @@ export function DiscussionPage({
                     snap={snap}
                     onRefresh={() => void handleRefresh()}
                     refreshing={refreshing}
-                    onOpenWayback={() => setWaybackOpen(true)}
+                    onOpenWayback={openWayback}
                   />
                 ) : null}
               </DiscussionMetaCard>
@@ -177,9 +181,11 @@ export function DiscussionPage({
           </aside>
         </div>
 
-        {waybackOpen ? (
-          <WaybackModal post={post} snap={snap} onClose={() => setWaybackOpen(false)} />
-        ) : null}
+        <WaybackModal
+          postId={id}
+          currentCapturedAt={snap?.capturedAt}
+          targetToken={snapshotToken}
+        />
       </div>
     </div>
   );

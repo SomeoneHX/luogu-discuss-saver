@@ -74,6 +74,24 @@ export interface PostSnapshotInfo {
   lastSeenAt: string;
 }
 
+export type SnapshotChangedField = "title" | "content" | "author" | "forum";
+
+export interface SnapshotTimelineItem {
+  capturedAt: string;
+  lastSeenAt: string;
+  title: string;
+  hasPrevious: boolean;
+  author: AuthorInfo | null;
+  forum: ForumInfo;
+  changedFields: SnapshotChangedField[];
+}
+
+export interface SnapshotTimelinePage {
+  items: SnapshotTimelineItem[];
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
 export interface ReplyInfo {
   id: number;
   postId?: number;
@@ -203,8 +221,10 @@ export const api = {
     request<ReplyInfo[]>(
       `/api/discussions/${String(id)}/replies?take=${String(take)}&skip=${String(skip)}${newest ? "&order=newest" : ""}`,
     ),
-  timeline: (id: number, take = 10) =>
-    request<unknown>(`/api/discussions/${String(id)}/timeline?take=${String(take)}`),
+  timeline: (id: number, take = 10, cursor: string | null = null) =>
+    request<SnapshotTimelinePage>(
+      `/api/discussions/${String(id)}/timeline?take=${String(take)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+    ),
   user: (id: number) => request<UserProfileBundle>(`/api/users/${String(id)}`),
   userTimeline: (id: number, cursor: string | null) =>
     request<UserTimelinePage>(

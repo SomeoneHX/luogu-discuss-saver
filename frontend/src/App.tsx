@@ -118,7 +118,13 @@ export function App() {
   const router = React.useMemo<Router>(() => ({ pathname, navigate }), [pathname, navigate]);
 
   let page: React.ReactNode;
-  const seg = pathname.split(/[?#]/)[0]?.split("/").filter(Boolean) ?? [];
+  const seg = (pathname.split(/[?#]/)[0]?.split("/").filter(Boolean) ?? []).map((part) => {
+    try {
+      return decodeURIComponent(part);
+    } catch {
+      return part;
+    }
+  });
   const discussionMatch = seg[0] === "d" && seg[1]?.match(/^(\d+)(?:@([a-z0-9]+))?$/i);
   if (discussionMatch) {
     page = (

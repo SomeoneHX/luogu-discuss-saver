@@ -243,7 +243,13 @@ function TopBar({ pathname, onOpenSidebar }: { pathname: string; onOpenSidebar: 
 function breadcrumbs(pathname: string): BreadcrumbEntry[] {
   const crumbs: BreadcrumbEntry[] = [{ label: "首页", href: "/" }];
   const clean = pathname.split("?")[0]?.split("#")[0] ?? "/";
-  const segments = clean.split("/").filter(Boolean);
+  const segments = clean.split("/").filter(Boolean).map((segment) => {
+    try {
+      return decodeURIComponent(segment);
+    } catch {
+      return segment;
+    }
+  });
   const first = segments[0];
   const second = segments[1];
   if (first === "explore") crumbs.push({ label: "探索" });
