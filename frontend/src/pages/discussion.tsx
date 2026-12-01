@@ -162,8 +162,7 @@ export function DiscussionPage({
 
           <aside className="order-2 hidden lg:block">
             <div className="sticky top-24.25 flex flex-col gap-4">
-              <DiscussionMetaCard discussion={meta} pinned={isMetaPinned} />
-              <div className="transition-transform duration-300 ease-out will-change-transform">
+              <DiscussionMetaCard discussion={meta} pinned={isMetaPinned}>
                 {snap ? (
                   <OperationPanel
                     post={post}
@@ -173,7 +172,7 @@ export function DiscussionPage({
                     onOpenWayback={() => setWaybackOpen(true)}
                   />
                 ) : null}
-              </div>
+              </DiscussionMetaCard>
             </div>
           </aside>
         </div>
