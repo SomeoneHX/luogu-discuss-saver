@@ -9,6 +9,19 @@ import { DiscussionTitleRow } from "../components/discussion/title-row";
 import { OperationPanel } from "../components/discussion/operation-panel";
 import { WaybackModal } from "../components/discussion/wayback-modal";
 import { DiscussionNotFound } from "../components/error/scene-not-found";
+import { usePageTitle } from "../lib/page-title";
+
+function pickSnapshot(post: PostDetail, snapshotToken?: string) {
+  let snap = post.snapshots[0];
+  if (snapshotToken) {
+    const ts = Number.parseInt(snapshotToken, 36);
+    const found = post.snapshots.find(
+      (candidate) => Math.abs(new Date(candidate.capturedAt).getTime() - ts) < 1500,
+    );
+    if (found) snap = found;
+  }
+  return snap;
+}
 
 export function DiscussionPage({
   id,
@@ -24,6 +37,15 @@ export function DiscussionPage({
   const [notFound, setNotFound] = React.useState(false);
   const [isMetaPinned, setIsMetaPinned] = React.useState(false);
 
+  const selectedSnapshot = post ? pickSnapshot(post, snapshotToken) : undefined;
+  usePageTitle(
+    notFound
+      ? "帖子掘地三尺找不到"
+      : selectedSnapshot
+        ? `${snapshotToken ? "[快照] " : ""}${selectedSnapshot.title}`
+        : undefined,
+  );
+
   const load = React.useCallback(async () => {
     setError("");
     try {
@@ -34,7 +56,6 @@ export function DiscussionPage({
         setPost(null);
         return;
       }
-      document.title = `${detail.snapshots[0]?.title ?? `#${String(id)}`} · 洛谷帖子保存站`;
       setPost(detail);
     } catch (err) {
       const e = err as Error & { status?: number };
@@ -118,16 +139,7 @@ export function DiscussionPage({
     );
   }
 
-  // 快照选择：URL 带 @token 时定位到该快照，否则最新
-  let snap = post.snapshots[0];
-  if (snapshotToken) {
-    const ts = Number.parseInt(snapshotToken, 36);
-    const found = post.snapshots.find(
-      (candidate) => Math.abs(new Date(candidate.capturedAt).getTime() - ts) < 1500,
-    );
-    if (found) snap = found;
-  }
-
+  const snap = selectedSnapshot;
   const meta: DiscussionMeta = {
     time: new Date(post.time),
     forum: snap?.forum ?? null,

@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 
+import { usePageTitle } from "../../lib/page-title";
 import { cn } from "../../lib/utils";
 import {
   QueueJobButton,
@@ -9,6 +10,7 @@ import {
 type NotFoundTemplateProps = {
   Icon: LucideIcon;
   title: string;
+  documentTitle: string;
   hint: string;
   queueJobButtonProps?: QueueJobButtonProps;
   className?: string;
@@ -18,10 +20,13 @@ type NotFoundTemplateProps = {
 export function NotFoundTemplate({
   Icon,
   title,
+  documentTitle,
   hint,
   queueJobButtonProps,
   className,
 }: NotFoundTemplateProps) {
+  usePageTitle(documentTitle);
+
   return (
     <div
       className={cn(

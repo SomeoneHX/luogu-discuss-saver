@@ -2,6 +2,7 @@ import * as React from "react";
 import { api, type ActiveUser, type TrendingItem } from "../lib/api";
 import UserInlineLink from "../components/user-inline-link";
 import TrendingEntryDiscussion from "../components/trending-entry";
+import { usePageTitle } from "../lib/page-title";
 import { cn } from "../lib/utils";
 
 const RANK_COLORS = ["text-yellow-400", "text-gray-400", "text-amber-700"];
@@ -46,11 +47,11 @@ export function ActiveUsers({ users }: { users: ActiveUser[] | null }) {
 }
 
 export function RecentPage() {
+  usePageTitle("最近");
   const [items, setItems] = React.useState<TrendingItem[] | null>(null);
   const [error, setError] = React.useState("");
 
   React.useEffect(() => {
-    document.title = "最近 · 洛谷帖子保存站";
     api
       .trendingRecent()
       .then((d) => setItems(d.items))
@@ -80,12 +81,12 @@ export function RecentPage() {
 }
 
 export function ExplorePage() {
+  usePageTitle("探索");
   const [items, setItems] = React.useState<TrendingItem[] | null>(null);
   const [users, setUsers] = React.useState<ActiveUser[] | null>(null);
   const [error, setError] = React.useState("");
 
   React.useEffect(() => {
-    document.title = "探索 · 洛谷帖子保存站";
     api
       .trendingExplore()
       .then((d) => {

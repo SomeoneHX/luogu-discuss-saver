@@ -3,10 +3,12 @@ import * as React from "react";
 import { LinkIntake } from "../components/link-intake";
 import { FeedGrid } from "../components/feed/feed-grid";
 import { api, type FeedPage } from "../lib/api";
+import { usePageTitle } from "../lib/page-title";
 
 const INITIAL_FEED_LIMIT = 30;
 
 export function HomePage() {
+  usePageTitle();
   const [initialPage, setInitialPage] = React.useState<FeedPage | null>(null);
   const [error, setError] = React.useState(false);
 

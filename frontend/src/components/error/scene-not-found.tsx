@@ -1,6 +1,7 @@
 import { ClipboardX, FileX, MessageSquareX, UserRoundX } from "lucide-react";
 
 import { api } from "../../lib/api";
+import { usePageTitle } from "../../lib/page-title";
 import { NotFoundTemplate } from "./not-found-template";
 
 /**
@@ -14,6 +15,7 @@ export function DiscussionNotFound({ id }: { id: number }) {
     <NotFoundTemplate
       Icon={MessageSquareX}
       title="掘地三尺也找不到这条帖子！"
+      documentTitle="帖子掘地三尺找不到"
       hint="这条讨论尚未收录或已被删除。如果您希望保存这条讨论，可以尝试点击下方按钮将其加入任务队列。目前暂时无法保存题目讨论版：洛谷要求账号在对应题目有提交记录才能查看，因此这类帖子抓取时会被拒绝。"
       queueJobButtonProps={
         Number.isFinite(id)
@@ -36,6 +38,7 @@ export function UserNotFound() {
     <NotFoundTemplate
       Icon={UserRoundX}
       title="可恶！这位用户太神秘了！"
+      documentTitle="神秘用户"
       hint="这位用户尚未收录或不存在，目前尚不支持直接保存用户。"
     />
   );
@@ -47,6 +50,7 @@ export function ArticleNotFound() {
     <NotFoundTemplate
       Icon={FileX}
       title="文章随风而去了～"
+      documentTitle="文章随风而去了"
       hint="这篇文章尚未收录或已被删除。本项目只归档讨论帖，文章请前往洛谷原站查看。"
     />
   );
@@ -58,6 +62,7 @@ export function PasteNotFound() {
     <NotFoundTemplate
       Icon={ClipboardX}
       title="云剪贴板似乎飘走了？"
+      documentTitle="云剪贴板似乎飘走了"
       hint="这份云剪贴板尚未收录或已被删除。本项目只归档讨论帖，云剪贴板请前往洛谷原站查看。"
     />
   );
@@ -65,6 +70,7 @@ export function PasteNotFound() {
 
 /** 未定义路由：原版没有全局 not-found.tsx，由 Next 内置 404 兜底。 */
 export function DefaultNotFound() {
+  usePageTitle("页面不存在");
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-6 text-center">
       <h1 className="text-2xl font-semibold text-foreground">404</h1>

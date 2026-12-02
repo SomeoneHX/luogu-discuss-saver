@@ -7,6 +7,7 @@ import { cn, formatRelativeTime } from "../lib/utils";
 import UserInlineLink from "../components/user-inline-link";
 import { UserNotFound } from "../components/error/scene-not-found";
 import { BreadcrumbSetter } from "../components/layout/breadcrumb-context";
+import { usePageTitle } from "../lib/page-title";
 
 /** 原版 user-info-card.tsx 同款 */
 function UserInfoCard({ profile }: { profile: UserProfileBundle["profile"] }) {
@@ -368,11 +369,14 @@ export function UserPage({ id }: { id: number }) {
   // 「尚未收录」：与原版一致，落到用户未找到页
   const [notFound, setNotFound] = React.useState(false);
 
+  usePageTitle(
+    notFound ? "神秘用户" : bundle ? `@${bundle.profile.name}` : undefined,
+  );
+
   React.useEffect(() => {
     api
       .user(id)
       .then((data) => {
-        document.title = `@${data.profile.name} · 洛谷帖子保存站`;
         setBundle(data);
       })
       .catch((e: Error & { status?: number }) => {
