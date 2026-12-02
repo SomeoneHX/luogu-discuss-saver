@@ -60,8 +60,15 @@ async function requestOnce(
   url: string,
   cookie: string | undefined,
   minIntervalMs: number,
+  /** C3VK 质询后的重试属于重定向的正常后续，不再等一个限流窗口。 */
+  skipThrottle = false,
 ): Promise<Response> {
-  await throttle(minIntervalMs);
+  if (skipThrottle) {
+    // 重试本身不等待，但它仍是一次真实请求，后续请求从此刻重新计时。
+    lastRequestAt = Date.now();
+  } else {
+    await throttle(minIntervalMs);
+  }
 
   const headers: Record<string, string> = {
     "user-agent": USER_AGENT,
@@ -115,7 +122,8 @@ export async function requestLentille(
     const challenge = extractC3VK(res);
     if (challenge) {
       c3vk = challenge;
-      res = await requestOnce(url, cookie, minIntervalMs);
+      // 302 后立即带上 C3VK 重试，不再叠加一次 6~16s 的等待。
+      res = await requestOnce(url, cookie, minIntervalMs, true);
     }
   }
 
