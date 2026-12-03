@@ -1,5 +1,3 @@
-import * as React from "react";
-
 import type { PostDetail } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import CommentCard from "../comment-card";
@@ -32,26 +30,16 @@ export function DiscussionReplies({
     loadBefore,
     loadAfter,
   } = useDiscussionReplies(id);
-  const [sentinelNode, setSentinelNode] = React.useState<HTMLDivElement | null>(null);
-
-  React.useEffect(() => {
-    if (!sentinelNode || !hasMoreAfter || loadingAfter) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void loadAfter();
-      },
-      { rootMargin: "600px" },
-    );
-    observer.observe(sentinelNode);
-    return () => observer.disconnect();
-  }, [sentinelNode, hasMoreAfter, loadingAfter, loadAfter]);
 
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-foreground">
-          回复（{post.replyCount.toLocaleString("zh-CN")}）
-        </h2>
+        <div>
+          <h2 className="text-xl font-semibold text-foreground">回复</h2>
+          <p className="text-sm text-muted-foreground">
+            共 {post.replyCount.toLocaleString("zh-CN")} 条回复，欢迎继续交流。
+          </p>
+        </div>
         <div className="flex items-center gap-1 rounded-full border border-border p-1 text-xs">
           {(["oldest", "newest"] as const).map((value) => (
             <button
@@ -92,7 +80,7 @@ export function DiscussionReplies({
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border/60 px-6 py-10 text-center text-sm text-muted-foreground">
-          暂无已归档回复。
+          暂无回复，快来抢沙发。
         </div>
       ) : (
         <ol className="space-y-6">
@@ -114,24 +102,17 @@ export function DiscussionReplies({
       )}
 
       {items.length > 0 ? (
-        <div id="replies-sentinel" ref={setSentinelNode} className="flex justify-center pt-2">
-          {hasMoreAfter ? (
-            <button
-              type="button"
-              onClick={() => void loadAfter()}
-              disabled={loadingAfter}
-              className="rounded-full border border-border px-4 py-1.5 text-sm text-muted-foreground transition hover:text-foreground disabled:opacity-60"
-            >
-              {loadingAfter ? "加载中..." : "加载更多"}
-            </button>
-          ) : (
-            <span className="text-xs text-muted-foreground/70">
-              已显示 {items.length.toLocaleString("zh-CN")} 条已归档回复
-              {post.replyCount > items.length
-                ? `（洛谷共 ${post.replyCount.toLocaleString("zh-CN")} 条，其余尚未归档，可点「更新帖子」抓取）`
-                : ""}
-            </span>
-          )}
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              if (hasMoreAfter) void loadAfter();
+            }}
+            disabled={loadingAfter}
+            className="rounded-xl px-4 py-1.5 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60"
+          >
+            {loadingAfter ? "加载中..." : hasMoreAfter ? "加载更多" : "你已经到底了"}
+          </button>
         </div>
       ) : null}
     </section>
