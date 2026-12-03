@@ -248,9 +248,9 @@ export async function getFeedPage(
   const filtered = parsedCursor
     ? seeds.filter((c) => {
         if (c.score !== parsedCursor.score)
-          return c.score > parsedCursor.score;
+          return c.score < parsedCursor.score;
         const t = c.timestamp.getTime();
-        if (t !== parsedCursor.timestamp) return t > parsedCursor.timestamp;
+        if (t !== parsedCursor.timestamp) return t < parsedCursor.timestamp;
         if (c.key === parsedCursor.key) return false;
         return c.key > parsedCursor.key;
       })
