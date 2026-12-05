@@ -1,6 +1,8 @@
 import * as React from "react";
 import { AppShell } from "./components/app-shell";
 import { Analytics, UtmCleaner } from "./components/analytics";
+import { DOC_PAGES } from "./content/docs";
+import { DocsPage } from "./pages/docs";
 import { DiscussionPage } from "./pages/discussion";
 import {
   ArticleNotFound,
@@ -125,6 +127,8 @@ export function App() {
       return part;
     }
   });
+  const docSlug = seg.length === 1 ? seg[0] : undefined;
+  const doc = docSlug ? DOC_PAGES[docSlug] : undefined;
   const discussionMatch = seg[0] === "d" && seg[1]?.match(/^(\d+)(?:@([a-z0-9]+))?$/i);
   if (discussionMatch) {
     page = (
@@ -151,6 +155,8 @@ export function App() {
   } else if (seg[0] === "p") {
     // 云剪贴板：同上
     page = <PasteNotFound />;
+  } else if (doc) {
+    page = <DocsPage key={doc.slug} doc={doc} />;
   } else if (seg.length === 0) {
     // "/" 首页：社区精选信息流
     page = <HomePage />;

@@ -2,7 +2,9 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { Home, Layers, Monitor, Moon, PanelLeft, Sun, Telescope, X } from "lucide-react";
 import { Link } from "../App";
+import { DOC_PAGES } from "../content/docs";
 import { cn } from "../lib/utils";
+import { AppFooter } from "./layout/app-footer";
 import {
   BreadcrumbProvider,
   useBreadcrumbContext,
@@ -46,7 +48,7 @@ export function AppShell({
             onOpenSidebar={openMobile}
           />
           <div className="flex-1">{children}</div>
-          <AppFooter />
+          <AppFooter className="mt-8" />
         </BreadcrumbProvider>
       </div>
     </div>
@@ -264,6 +266,8 @@ function breadcrumbs(pathname: string): BreadcrumbEntry[] {
   } else if (first === "u") {
     crumbs.push({ label: "用户" });
     if (second) crumbs.push({ label: `@${second}`, href: `/u/${second}` });
+  } else if (first && DOC_PAGES[first]?.title) {
+    crumbs.push({ label: DOC_PAGES[first].title, href: `/${first}` });
   }
   return crumbs;
 }
@@ -339,61 +343,5 @@ function ThemeToggle() {
         />
       ))}
     </button>
-  );
-}
-
-const SITE_LAUNCHED_AT = new Date("2026-09-13T00:00:00+08:00");
-const REPO_URL = "https://github.com/SomeoneHX/luogu-discuss-saver";
-
-/** 网站运行时长文案，每分钟刷新 */
-function useUptimeText(): string {
-  const [now, setNow] = React.useState(() => Date.now());
-  React.useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-
-  let seconds = Math.max(0, Math.floor((now - SITE_LAUNCHED_AT.getTime()) / 1000));
-  const days = Math.floor(seconds / 86400);
-  seconds -= days * 86400;
-  const hours = Math.floor(seconds / 3600);
-  seconds -= hours * 3600;
-  const minutes = Math.floor(seconds / 60);
-
-  if (days > 0) return `已运行 ${days} 天 ${hours} 小时`;
-  if (hours > 0) return `已运行 ${hours} 小时 ${minutes} 分钟`;
-  return `已运行 ${minutes} 分钟`;
-}
-
-function AppFooter() {
-  const uptime = useUptimeText();
-  return (
-    <footer className="border-t py-8">
-      <div className="mx-auto flex w-full flex-col gap-2 px-4 text-xs text-muted-foreground sm:px-6">
-        <span className="font-semibold text-foreground">洛谷帖子保存站</span>
-        <span>数据来自公开讨论页存档，仅供检索与回看。</span>
-        <span>{uptime}</span>
-        <span>
-          开源：
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="transition-colors hover:text-foreground"
-          >
-            SomeoneHX/luogu-discuss-saver
-          </a>
-          {" · "}
-          <a
-            href={`${REPO_URL}/blob/main/LICENSE.md`}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="transition-colors hover:text-foreground"
-          >
-            AGPL-3.0
-          </a>
-        </span>
-      </div>
-    </footer>
   );
 }
