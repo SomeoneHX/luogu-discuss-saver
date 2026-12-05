@@ -48,7 +48,7 @@ export default function CommentCard({
   className?: string;
 }) {
   const [copied, copy] = useClipboard();
-  const content = reply.snapshots[0]?.content ?? "";
+  const content = reply.snapshots[0]?.content ?? "该评论尚未保存。";
   return (
     <article
       id={`reply-${String(reply.id)}`}

@@ -174,14 +174,7 @@ export async function getPostRepliesWithLatestSnapshot(
       ? [asc(schema.Reply.time), asc(schema.Reply.id)]
       : [desc(schema.Reply.time), desc(schema.Reply.id)];
 
-  let whereClause = and(
-    eq(schema.Reply.postId, postId),
-    // 只返回实际抓到内容快照的回复（避免出现「无快照」空卡）
-    inArray(
-      schema.Reply.id,
-      db.select({ id: schema.ReplySnapshot.replyId }).from(schema.ReplySnapshot),
-    ),
-  );
+  let whereClause = eq(schema.Reply.postId, postId);
 
   if (takeAfterReply !== undefined) {
     const [cursorRow] = await db
