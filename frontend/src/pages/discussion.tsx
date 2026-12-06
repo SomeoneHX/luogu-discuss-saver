@@ -170,6 +170,15 @@ export function DiscussionPage({
                 ) : null}
               </div>
 
+              {error ? (
+                <p
+                  role="alert"
+                  className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+                >
+                  {error}
+                </p>
+              ) : null}
+
               <DiscussionContent id={id} snap={snap} />
             </section>
 

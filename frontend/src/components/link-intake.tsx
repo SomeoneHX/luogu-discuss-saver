@@ -10,7 +10,7 @@ import { api } from "../lib/api";
 import { cn } from "../lib/utils";
 
 const STATUS_RESET_DELAY = 1500;
-type Status = "idle" | "pending" | "success" | "error";
+type Status = "idle" | "pending" | "success" | "duplicate" | "error";
 
 type Detected =
   | { kind: "discussion"; id: number; label: string }
@@ -42,6 +42,7 @@ export function LinkIntake() {
   const [value, setValue] = React.useState("");
   const [detected, setDetected] = React.useState<Detected>(null);
   const [status, setStatus] = React.useState<Status>("idle");
+  const [errorMessage, setErrorMessage] = React.useState("");
   const resetTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
@@ -59,37 +60,43 @@ export function LinkIntake() {
   const onSubmit = React.useCallback(async () => {
     if (!detected || !value.trim()) return;
     setStatus("pending");
+    setErrorMessage("");
     try {
-      await api.crawl(detected.id);
-      setStatus("success");
+      const result = await api.crawl(detected.id);
+      setStatus(result.queued ? "success" : "duplicate");
       setValue("");
       setDetected(null);
       resetStatusLater();
-    } catch {
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "添加失败");
       setStatus("error");
       resetStatusLater();
     }
   }, [detected, value, resetStatusLater]);
 
-  const helperText = !value.trim()
-    ? ""
-    : detected?.label
-      ? detected.label
-      : "未识别到有效链接";
+  const helperText = errorMessage
+    ? errorMessage
+    : !value.trim()
+      ? ""
+      : detected?.label
+        ? detected.label
+        : "未识别到有效链接";
 
   const buttonText =
     status === "pending"
       ? "正在加入保存队列"
       : status === "success"
         ? "已加入保存队列"
-        : status === "error"
-          ? "添加失败，点击重试"
-          : "加入保存队列";
+        : status === "duplicate"
+          ? "已在保存队列中"
+          : status === "error"
+            ? "添加失败，点击重试"
+            : "加入保存队列";
 
   const icon =
     status === "pending" ? (
       <LoaderCircle className="size-4 animate-spin" aria-hidden />
-    ) : status === "success" ? (
+    ) : status === "success" || status === "duplicate" ? (
       <SquareCheckBig className="size-4" aria-hidden />
     ) : status === "error" ? (
       <TriangleAlert className="size-4" aria-hidden />
@@ -104,7 +111,10 @@ export function LinkIntake() {
       <div className="flex w-full flex-col gap-y-3 sm:flex-row sm:items-stretch">
         <input
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setErrorMessage("");
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
@@ -131,7 +141,10 @@ export function LinkIntake() {
         </button>
       </div>
       <div
-        className="h-6 w-full px-1 text-center text-sm text-muted-foreground sm:text-left"
+        className={cn(
+          "min-h-6 w-full px-1 text-center text-sm sm:text-left",
+          errorMessage ? "text-destructive" : "text-muted-foreground",
+        )}
         aria-live="polite"
       >
         {helperText}

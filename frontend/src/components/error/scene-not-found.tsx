@@ -24,7 +24,9 @@ export function DiscussionNotFound({ id }: { id: number }) {
               pendingText: "正在加入保存队列",
               successText: "保存任务已创建",
               errorText: "任务创建失败，点击重试",
-              onTrigger: () => api.crawl(id),
+              onTrigger: async () => {
+                await api.crawl(id);
+              },
             }
           : undefined
       }

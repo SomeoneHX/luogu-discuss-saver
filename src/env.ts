@@ -12,8 +12,10 @@ export interface Env {
   LUOGU_COOKIE?: string;
   /** 单账号请求间隔下限（毫秒），默认 6000。 */
   CRAWL_MIN_INTERVAL_MS?: string;
-  /** 按帖冷却秒数：距上次快照确认不足该值时拒绝重复触发（0=关闭）。 */
-  CRAWL_COOLDOWN_SECONDS?: string;
+  /** 入队租约秒数：同一任务键在飞时不再重复入队，超时自动失效，默认 1800。 */
+  JOB_LEASE_SECONDS?: string;
+  /** 回填链去重时间窗（秒）：同一页在窗内只入队一次，默认 3600。 */
+  BACKFILL_DEDUP_TTL_SECONDS?: string;
   /**
    * 运维触发令牌：`POST /api/discussions/:id/crawl?pages=N` 需要
    * `Authorization: Bearer <该值>` 才放行。仅用于「从指定页开始补洞」这类人工干预；

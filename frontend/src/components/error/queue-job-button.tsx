@@ -31,6 +31,7 @@ export function QueueJobButton({
   className,
 }: QueueJobButtonProps) {
   const [status, setStatus] = React.useState<Status>("idle");
+  const [errorMessage, setErrorMessage] = React.useState("");
   const [isPending, setIsPending] = React.useState(false);
   const resetTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -47,6 +48,7 @@ export function QueueJobButton({
     void (async () => {
       clearTimer();
       setStatus("idle");
+      setErrorMessage("");
       setIsPending(true);
       try {
         await onTrigger();
@@ -55,7 +57,8 @@ export function QueueJobButton({
           setStatus("idle");
           resetTimer.current = null;
         }, STATUS_RESET_DELAY);
-      } catch {
+      } catch (err) {
+        setErrorMessage(err instanceof Error ? err.message : "");
         setStatus("error");
       } finally {
         setIsPending(false);
@@ -78,7 +81,7 @@ export function QueueJobButton({
     : status === "success"
       ? successText
       : status === "error"
-        ? errorText
+        ? errorMessage || errorText
         : idleText;
 
   return (

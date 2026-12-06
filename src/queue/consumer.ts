@@ -6,7 +6,13 @@ import { fetchDiscuss } from "../crawler/discuss.js";
 import { AccessError } from "../crawler/errors.js";
 import type { Env } from "../env.js";
 import { runDiscovery } from "../discovery.js";
-import { enqueue, jobLabel, type Job } from "./jobs.js";
+import { enqueue, jobKey, jobLabel, type Job } from "./jobs.js";
+import {
+  backfillTtlSeconds,
+  leaseSeconds,
+  releaseLease,
+  renewLease,
+} from "./lease.js";
 
 /** 回填（向前翻页）时的入队延迟，用于平滑请求速率。
  *  请求间隔的随机化在取数层（http.ts 的 throttle）统一负责，这里保持固定小延迟。 */
@@ -44,11 +50,49 @@ export async function processJob(env: Env, job: Job): Promise<void> {
         await enqueue(
           env,
           { type: "discuss", id, page: Math.min(page - 1, numPages) },
-          { delaySeconds: BACKFILL_DELAY_SECONDS },
+          { delaySeconds: BACKFILL_DELAY_SECONDS, backfill: true },
         );
       }
       break;
     }
+  }
+}
+
+/** 释放普通任务的租约；回填键按时间窗存活，任务结束不删。 */
+async function settle(env: Env, job: Job): Promise<void> {
+  if (job.type === "discuss" && job.backfill) return;
+  const key = jobKey(job);
+  if (!key) return;
+  try {
+    await releaseLease(env, key);
+  } catch (error) {
+    console.error(`[queue] lease release failed ${key}`, error);
+  }
+}
+
+/** 死信队列名，与 wrangler.toml 的 dead_letter_queue 一致。 */
+export const DEAD_LETTER_QUEUE = "luogu-crawl-dlq";
+
+/**
+ * 死信队列：任务已不会重投，释放它占着的租约。
+ * 对应上游 BullMQ 在任务转入 failed 状态时立刻释放去重键的行为。
+ */
+export async function handleDeadLetter(
+  batch: MessageBatch<Job>,
+  env: Env,
+  _ctx: ExecutionContext,
+): Promise<void> {
+  for (const message of batch.messages) {
+    const key = jobKey(message.body);
+    if (key) {
+      try {
+        await releaseLease(env, key);
+      } catch (error) {
+        console.error(`[queue] dead letter lease release failed ${key}`, error);
+      }
+    }
+    console.warn(`[queue] dead letter, lease released: ${jobLabel(message.body)}`);
+    message.ack();
   }
 }
 
@@ -58,8 +102,20 @@ export async function handleQueue(
   _ctx: ExecutionContext,
 ): Promise<void> {
   for (const message of batch.messages) {
+    const key = jobKey(message.body);
+    // 队列积压时消息可能等待很久，开始执行时把租约推到「现在 + TTL」。
+    if (key) {
+      const ttl =
+        message.body.type === "discuss" && message.body.backfill
+          ? backfillTtlSeconds(env)
+          : leaseSeconds(env);
+      await renewLease(env, key, ttl).catch((error: unknown) => {
+        console.error(`[queue] lease renew failed ${key}`, error);
+      });
+    }
     try {
       await processJob(env, message.body);
+      await settle(env, message.body);
       message.ack();
     } catch (error) {
       // 403/404 属永久性不可达（已删除/无权限），重试无意义，直接确认丢弃。
@@ -68,6 +124,7 @@ export async function handleQueue(
           `[queue] job not accessible, ack: ${jobLabel(message.body)}`,
           (error as Error).message,
         );
+        await settle(env, message.body);
         message.ack();
         continue;
       }

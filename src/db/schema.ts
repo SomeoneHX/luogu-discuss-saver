@@ -60,6 +60,16 @@ export const DiscoveryRun = sqliteTable(
   (t) => [index("DiscoveryRun_ranAt_idx").on(t.ranAt)],
 );
 
+// ------------------------------ JobLease ----------------------------------
+/**
+ * 入队租约：键为 `discuss:<id>:<page>`（回填链追加 `:backfill`）。
+ * 行在任务开始与结束时刷新/删除，过期行可被覆盖，因此无需清理任务。
+ */
+export const JobLease = sqliteTable("JobLease", {
+  key: text("key").primaryKey(),
+  expiresAt: integer("expiresAt").notNull(),
+});
+
 // ------------------------------- User -------------------------------------
 
 export const User = sqliteTable("User", {

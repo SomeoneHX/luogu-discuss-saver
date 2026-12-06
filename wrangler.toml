@@ -52,6 +52,14 @@ max_batch_timeout = 1
 max_retries = 5
 dead_letter_queue = "luogu-crawl-dlq"
 
+# 死信队列本身也被消费：任务重试耗尽后在这里收到一份，用来释放它占着的入队租约，
+# 否则该帖会一直显示“已在队列中”直到租约超时。
+[[queues.consumers]]
+queue = "luogu-crawl-dlq"
+max_batch_size = 10
+max_concurrency = 1
+max_retries = 3
+
 # 每个 postId 一个 DO 实例，串行化快照写入（替代 pg_advisory_xact_lock）
 [[durable_objects.bindings]]
 name = "POST_LOCKER"
@@ -69,8 +77,10 @@ crons = ["0 * * * *"]
 [vars]
 # 单账号请求间隔下限（毫秒），.com.cn 域请保持 >= 5000
 CRAWL_MIN_INTERVAL_MS = "6000"
-# 按帖冷却秒数：距最近一次快照确认不足该值时拒绝重复触发更新
-CRAWL_COOLDOWN_SECONDS = "300"
+# 入队租约秒数：同一任务键在飞时不再重复入队，超时自动失效
+JOB_LEASE_SECONDS = "1800"
+# 回填链去重时间窗（秒）：同一页在窗内只入队一次
+BACKFILL_DEDUP_TTL_SECONDS = "3600"
 # 旧帖增量抓取阈值：新回复数 - 已归档回复数 > 该值才抓
 REPLY_DELTA_THRESHOLD = "5"
 

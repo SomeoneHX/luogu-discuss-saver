@@ -103,7 +103,7 @@ wrangler.toml             Worker 配置（assets / D1 / Queue / DO / cron）
 | GET  | `/api/trending/recent`          | 最近归档（边缘缓存 60s）                            |
 | GET  | `/api/users/:id`                | 用户页聚合数据                                   |
 | GET  | `/api/users/:id/timeline`       | 用户时间线（游标分页）                               |
-| POST | `/api/discussions/:id/crawl`    | 触发抓取（入队；按帖冷却 `CRAWL_COOLDOWN_SECONDS`，默认 300s；队列不可用返回 503） |
+| POST | `/api/discussions/:id/crawl`    | 触发抓取（入队；同帖同页在飞时合并，返回 202；队列不可用返回 503） |
 | —    | cron `0 * * * *` → 发现任务 | 自动追更：掷骰 + 随机延迟 + 版块定向 + 置顶降级/delta/冷却闸门（与 API 同属一个 Worker） |
 | GET  | `/api/health/luogu`             | Worker 与 D1 绑定健康检查（不访问洛谷）                 |
 
@@ -159,7 +159,7 @@ npm run dev                   # 前端 Vite（5173，/api 代理到 8787）
 - **单账号请求间隔**：`CRAWL_MIN_INTERVAL_MS`（默认 6000ms），`.cn` 域请保持 ≥ 5s；
 - **增量阈值**：`REPLY_DELTA_THRESHOLD`（默认 5），旧帖仅当未归档回复数超过该值才整体重抓；
 - **自动发现（低频 + 随机化）**：Worker 每小时整点唤醒一次，掷骰（`DISCOVERY_PROBABILITY`，默认 1/3）通过后入队一条带 0~30 分钟随机延迟的发现任务；北京时间 0~7 点不执行；
-- **按帖冷却**：`CRAWL_COOLDOWN_SECONDS`（默认 300s）限制手动触发频率；
+- **入队去重**：同一帖子的同一页在队列中或执行中时不重复入队（`JOB_LEASE_SECONDS`，默认 1800s 的租约）；租约在任务成功、403/404 或进入死信队列时释放，回填链则按 `BACKFILL_DEDUP_TTL_SECONDS`（默认 3600s）的时间窗合并。重复触发返回 202 并标记 `deduped`，不做时间上的拒绝；
 - **发现轮版块范围**：`DISCOVERY_FORUMS`（默认 `academics,siteaffairs,service`）逐版块取列表；留空即回到「抓混合列表」；
 - **题目讨论无法自动归档**：洛谷的题目讨论**只能发在具体题目下**（`?forum=problem` 的「题目总榜」只是聚合视图，不能单独发帖），且账号**对该题目有提交记录**才能查看，否则一律 403、任务被丢弃（详见「未找到页」文案）。因此发现轮默认不扫题目讨论区——混合列表里这类帖子刷新最勤，会长期霸占单轮名额却注定失败。手工把链接丢进「尝试保存该讨论」仍可逐个尝试。
 

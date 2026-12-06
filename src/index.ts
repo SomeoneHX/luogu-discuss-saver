@@ -9,7 +9,11 @@
 import { app } from "./app.js";
 import type { Env } from "./env.js";
 import { enqueue, type Job } from "./queue/jobs.js";
-import { handleQueue } from "./queue/consumer.js";
+import {
+  DEAD_LETTER_QUEUE,
+  handleDeadLetter,
+  handleQueue,
+} from "./queue/consumer.js";
 
 /** 夜间（北京时间）时段：0~7 点不做自动发现，避免「昼夜不停」的机器画像。 */
 const NIGHT_HOURS = new Set([0, 1, 2, 3, 4, 5, 6]);
@@ -51,7 +55,11 @@ export default {
   ): Response | Promise<Response> {
     return app.fetch(request, env, ctx);
   },
-  queue: handleQueue,
+  queue(batch: MessageBatch<Job>, env: Env, ctx: ExecutionContext) {
+    return batch.queue === DEAD_LETTER_QUEUE
+      ? handleDeadLetter(batch, env, ctx)
+      : handleQueue(batch, env, ctx);
+  },
   scheduled(controller, env, ctx) {
     ctx.waitUntil(handleScheduled(env, controller.scheduledTime));
   },

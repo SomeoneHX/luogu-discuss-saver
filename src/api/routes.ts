@@ -4,12 +4,9 @@
  * 读：直连 D1；写：只把抓取任务发到 Queue，由同 Worker 的消费者执行。
  */
 
-import { eq, max } from "drizzle-orm";
-
 import type { Hono } from "hono";
 
 import { getDb } from "../db/client.js";
-import { schema } from "../db/client.js";
 import type { Env } from "../env.js";
 import { enqueue, type Job } from "../queue/jobs.js";
 import { getFeedPage } from "../query/feed.js";
@@ -294,7 +291,7 @@ export function registerApi(app: Hono<{ Bindings: Env }>): void {
     // 从**指定页开始**向下回填，用于给「尾部已归档、中间带洞」的大帖补洞：
     // 直接从洞的上沿起步，省掉每次从尾部重穿十几页的 lead-in。
     // 需要 `Authorization: Bearer $CRAWL_TRIGGER_TOKEN`；未配置令牌则该通道关闭。
-    // 冷却闸门在这条路径上不适用（频率由调用方与令牌把控），故先于冷却判定返回。
+    // 入队按回填键（`:backfill` + 时间窗）去重，重复投递同一页会被合并。
     const pagesParam = c.req.query("pages") ?? c.req.query("page");
     if (pagesParam !== undefined) {
       const expected = c.env.CRAWL_TRIGGER_TOKEN;
@@ -312,41 +309,35 @@ export function registerApi(app: Hono<{ Bindings: Env }>): void {
       ];
       if (!pages.length) return c.json({ error: "invalid page" }, 400);
 
+      let accepted = 0;
       try {
         for (const page of pages) {
-          await enqueue(c.env, { type: "discuss", id, page });
+          const result = await enqueue(
+            c.env,
+            { type: "discuss", id, page },
+            { backfill: true },
+          );
+          if (result.queued) accepted += 1;
         }
       } catch (err) {
         console.error(`[crawl] ops enqueue failed: ${String(err)}`);
         return c.json({ error: "抓取队列当前不可用，请稍后重试" }, 503);
       }
-      return c.json({ queued: pages.length, id, pages }, 202);
+      return c.json(
+        { id, pages, accepted, deduped: pages.length - accepted },
+        202,
+      );
     }
 
-    // 按帖冷却：距最近一次快照确认不足 CRAWL_COOLDOWN_SECONDS 时拒绝，
-    // 防止同一帖被反复触发整条回填链（消耗队列 ops 与 D1 写行数）。
-    const cooldown = Number(c.env.CRAWL_COOLDOWN_SECONDS ?? "300");
-    if (cooldown > 0) {
-      const db = getDb(c.env);
-      const [row] = await db
-        .select({ lastSeen: max(schema.PostSnapshot.lastSeenAt) })
-        .from(schema.PostSnapshot)
-        .where(eq(schema.PostSnapshot.postId, id));
-      if (row?.lastSeen) {
-        const elapsed = Date.now() - row.lastSeen.getTime();
-        if (elapsed < cooldown * 1000) {
-          const retryAfter = Math.ceil((cooldown * 1000 - elapsed) / 1000);
-          return c.json(
-            { error: `该帖 ${Math.ceil(retryAfter / 60)} 分钟内已更新过，请稍后再试`, retryAfter },
-            429,
-          );
-        }
-      }
-    }
-
+    // 同一帖子的同一页在队列中或执行中时不重复入队（键见 jobKey），
+    // 重复触发返回 202 并标记 deduped，而不是拒绝请求。
     const job: Job = { type: "discuss", id };
     try {
-      await enqueue(c.env, job);
+      const { queued } = await enqueue(c.env, job);
+      return c.json(
+        queued ? { queued: true, id } : { queued: false, deduped: true, id },
+        202,
+      );
     } catch (err) {
       // 队列不可用（配额耗尽 / 发送失败）→ 明确失败，不降级为请求内直连：
       // 直连会绕过单消费者的全局节流，也丢失回填链与 DO 串行化。
@@ -355,6 +346,5 @@ export function registerApi(app: Hono<{ Bindings: Env }>): void {
       console.error(`[crawl] enqueue failed: ${reason}`);
       return c.json({ error: "抓取队列当前不可用，请稍后重试", reason }, 503);
     }
-    return c.json({ queued: true, id }, 202);
   });
 }

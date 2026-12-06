@@ -205,6 +205,12 @@ export interface FeedPage {
   nextCursor: string | null;
 }
 
+export interface CrawlResult {
+  /** false 表示该帖已在队列中或正在抓取，本次未重复入队。 */
+  queued: boolean;
+  deduped?: boolean;
+}
+
 export const api = {
   feed: (cursor: string | null, limit = 30) =>
     request<FeedPage>(
@@ -230,7 +236,7 @@ export const api = {
     request<UserTimelinePage>(
       `/api/users/${String(id)}/timeline${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
     ),
-  crawl: async (id: number) => {
+  crawl: async (id: number): Promise<CrawlResult> => {
     const res = await fetch(`/api/discussions/${String(id)}/crawl`, {
       method: "POST",
     });
@@ -238,5 +244,6 @@ export const api = {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       throw new Error(data.error ?? `HTTP ${String(res.status)}`);
     }
+    return (await res.json()) as CrawlResult;
   },
 };
