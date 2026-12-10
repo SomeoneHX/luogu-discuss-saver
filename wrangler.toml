@@ -101,7 +101,7 @@ DISCOVERY_FORUMS = "academics,siteaffairs,service"
 # 每个版块读取的列表页数（每页 30 条）
 DISCOVERY_LIST_PAGES = "1"
 # 单轮最多入队帖子数
-DISCOVERY_MAX_POSTS = "5"
+DISCOVERY_MAX_POSTS = "30"
 # 按帖冷却下限（秒）；实际冷却 = max(该值, 帖子页数 × DISCOVERY_SECONDS_PER_PAGE)
 DISCOVERY_POST_COOLDOWN_SECONDS = "1800"
 DISCOVERY_SECONDS_PER_PAGE = "20"
