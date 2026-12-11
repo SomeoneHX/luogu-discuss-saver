@@ -21,6 +21,7 @@ import {
   getExistingPostIds,
   getPostLastSeenAt,
   getSavedReplyCounts,
+  REPLIES_PER_PAGE,
 } from "./crawler/discuss.js";
 import { getDb } from "./db/client.js";
 import { schema } from "./db/client.js";
@@ -208,7 +209,7 @@ async function executeDiscoveryRound(env: Env): Promise<DiscoveryResult> {
         continue;
       }
       // 按帖冷却：帖子越大，链条越长，冷却越长（避免重叠重跑）
-      const pages = Math.ceil(post.replyCount / 10);
+      const pages = Math.ceil(post.replyCount / REPLIES_PER_PAGE);
       const cooldownMs =
         Math.max(config.cooldownSeconds, pages * config.secondsPerPage) * 1000;
       const seenAt = lastSeen.get(post.id);
@@ -222,9 +223,14 @@ async function executeDiscoveryRound(env: Env): Promise<DiscoveryResult> {
     }
 
     const delayed = Math.floor(Math.random() * (config.staggerMaxSeconds + 1));
+    // 从最后一页起步，先落最新回复，再由回退链补齐历史页。
+    const lastPage = Math.max(
+      1,
+      Math.ceil(post.replyCount / REPLIES_PER_PAGE),
+    );
     await enqueue(
       env,
-      { type: "discuss", id: post.id },
+      { type: "discuss", id: post.id, page: lastPage },
       delayed > 0 ? { delaySeconds: delayed } : {},
     );
     result.enqueued += 1;
