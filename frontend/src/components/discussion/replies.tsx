@@ -62,12 +62,12 @@ export function DiscussionReplies({
       {error ? <p className="text-sm text-destructive">加载回复失败：{error}</p> : null}
 
       {hasMoreBefore ? (
-        <div className="flex justify-center">
+        <div className="flex justify-center pt-2">
           <button
             type="button"
             onClick={() => void loadBefore()}
             disabled={loadingBefore}
-            className="rounded-full border border-border px-4 py-1.5 text-sm text-muted-foreground transition hover:text-foreground disabled:opacity-60"
+            className="inline-flex h-9 items-center justify-center rounded-xl bg-secondary px-4 text-sm font-medium text-secondary-foreground transition hover:bg-secondary/80 disabled:opacity-50"
           >
             {loadingBefore ? "加载中..." : "加载更多"}
           </button>
@@ -109,7 +109,7 @@ export function DiscussionReplies({
               if (hasMoreAfter) void loadAfter();
             }}
             disabled={loadingAfter}
-            className="rounded-xl px-4 py-1.5 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60"
+            className="inline-flex h-9 items-center justify-center rounded-xl px-4 text-sm font-medium transition hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
           >
             {loadingAfter ? "加载中..." : hasMoreAfter ? "加载更多" : "你已经到底了"}
           </button>
